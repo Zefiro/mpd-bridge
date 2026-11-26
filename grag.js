@@ -72,6 +72,7 @@ var god = {
 	ioOnConnected: [],
 	state: {},
     things: {},
+    hass: {},
     thingController: undefined,
 	sensors: {},
 	historicValueCache: {},
@@ -225,6 +226,7 @@ const scenario = require('./scenario')(god, 'scenario')
 const screenkeys = require('./screenkeys')(god, 'keys')
 const crestron = require('./crestron')(god, 'Crestron')
 god.lms_controller = require('./Lyrion')(god, 'lms')
+god.hass = require('./homeassistant')(god, 'hass')
 god.thingController = require('./things')(god, 'things')  // initialize last, as it depends on some of the previous controllers
 
 

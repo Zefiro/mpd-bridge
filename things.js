@@ -201,11 +201,13 @@ return { isWIP: true }
                     this.poke(now)
                 }
                 if (now - this.lastpoked > this.pokeIntervalMs) {
+                    this.logger.debug('Status for ' + this.def.id + ' is stale, poking it')
                     this.poke(now)
                 }
                 break;
             case ThingStatus.dead:
                 if (now - this.lastpoked > this.pokeIntervalMs) {
+                    this.logger.debug('Status for ' + this.def.id + ' is dead, poking it')
                     this.poke(now)
                 }
                 break;
@@ -470,9 +472,11 @@ class LyrionMusicPlayer extends Thing {
                 this.logger.info("Player %s disconnected", this.def.id)
                 handled = true
             } else if (sub === 'reconnect') {
-                // TODO
+                // TODO (not sure what to do here though?)
+                // TODO 2026-11-08 - after Update, this get's called continously, 10x/second), overwhelming the system -> disabled Lyrion socket.on('data') temporarily. This, of course, broke other stuff, like the alive-detection. 2026-11-22: seems to work fine again
                 const status = await god.lms_controller.lms.trigggerPlayerStatusRefresh(playerId);
                 this.logger.info("Player %s reconnected", this.def.id)
+                handled = true
             }
         }
         
@@ -480,13 +484,14 @@ class LyrionMusicPlayer extends Thing {
             handled = true
         }
         
+        this.lastUpdated = new Date() // update timestamp even if the value is unchanged
+        this.setstatus(newThingStatus, false)
+
         if (!handled) {
             this.logger.debug("Player '%s': unhandled LMS notification: '%s'", this.def.id, parts.join(' '))
             return
         }
         
-        this.lastUpdated = new Date() // update timestamp even if the value is unchanged
-        this.setstatus(newThingStatus, false)
         god.onThingChanged.forEach(cb => cb(this))
     }
     
@@ -926,9 +931,19 @@ class WLED extends Thing {
     state = {}
     closedRetry = 0
     
+    
     constructor(id, def, ownLogger) {
         super(id, def, ownLogger)
         this.connectWs()
+    }
+    
+    /** logs errors, but logs them as debug if the thing is known dead, to not clutter the logs for pokes to unavailable things */
+    logErrorIfNotDead(...args) {
+        if (this.status != ThingStatus.dead) {
+            this.logger.error(...args)
+        } else {
+            this.logger.debug(...args)
+        }
     }
     
     connectWs() {
@@ -944,15 +959,15 @@ class WLED extends Thing {
         this.socket.on('close', (code, reason) => {
             this.closedRetry++
             if (this.closedRetry < 5) {
-                this.logger.error('Websocket to %s closed: %s %s (retrying)', this.def.name, code, reason);
+                this.logErrorIfNotDead('Websocket to %s closed: %s %s (retrying)', this.def.name, code, reason);
                 this.connectWs()
             } else {
-                this.logger.error('Websocket to %s closed: %s %s (retry limit reached)', this.def.name, code, reason);
+                this.logErrorIfNotDead('Websocket to %s closed: %s %s (retry limit reached)', this.def.name, code, reason);
             }
         })
 
         this.socket.on('error', error => {
-            this.logger.error('Websocket to %s error: %s', this.def.name, error);
+            this.logErrorIfNotDead('Websocket to %s error: %s', this.def.name, error);
             // TODO what now?
         })
     }
@@ -1551,6 +1566,7 @@ module.exports = function(god2, loggerName = 'things') {
         Object.values(god.things).forEach(thing => thing.init()) // initializes all the things
         this.timerid = setInterval(() => {
             let now = new Date()
+            this.logger.debug('checkAlive at %s for: %o', now, Object.values(god.things).map(thing => thing.def.id).join(', ')) // TODO change log level
             Object.values(god.things).forEach(thing => thing.checkAlive(now))
         }, Thing.staleCheckIntervalMs)
         god.mqtt.addTrigger(this.mqttTopic + '/#', 'thingCommand', this.onMqttMessage.bind(this))

@@ -234,11 +234,17 @@ class LmsClient extends EventEmitter {
       this.emit('playerStatus', { playerId: p.playerid, playerStatus });
     }
   }
-  
+    
   async trigggerPlayerStatusRefresh(playerId) {
+console.trace()
       this.logger.debug("refreshStatus: getting status for playerId %s", playerId)
-      const playerStatus = await this.getPlayerStatus(playerId);
-      this.emit('playerStatus', { playerId, playerStatus });
+      try {
+        const playerStatus = await this.getPlayerStatus(playerId);
+        this.emit('playerStatus', { playerId, playerStatus });
+        this.logger.silly("refreshStatus: status is %o", playerStatus )
+      } catch(e) {
+        this.logger.error('trigggerPlayerStatusRefresh(%s): %o', playerId, e)
+      }
   }
 
   // ---------- CLI connection & notifications ----------
@@ -272,6 +278,7 @@ class LmsClient extends EventEmitter {
           )
     })
 
+// NOTE 2026 Q3: one day this started spamming us with data ("reconnect" messages) so we needed to disable this function. This, of course, broke other stuff, like the alive-detection.
     socket.on('data', async chunk => {
       this._buffer += chunk;
       let idx;

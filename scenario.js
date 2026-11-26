@@ -61,6 +61,9 @@
    action = ifThingScenario
      id = thing scenario id to test for
      commands: what to execute if this is the current scenario
+   action: homeassistant
+     url = what comes after /api/services/...
+     entityId = given in POST body
 
      
 
@@ -278,6 +281,10 @@ const winston = require('winston')
                     } else {
                         this.logger.debug("Conditional thingScenario='%s' not met, is '%s' instead, not running actions", expectedScenario, currentScenario)
                     }
+                } break
+                case "homeassistant": {
+                    this.logger.info("Poking Home Assistant: domain=%s, entityId='%s'", cmd.url, cmd.entityId)
+                    god.hass.action(cmd.url, cmd.entityId)
                 } break
                 default: {
                     this.logger.error("command contains unrecognized action: '%o'", cmd.action)
